@@ -302,6 +302,7 @@
       const me = await api('/api/auth/me');
       isAdmin = me.role === 'admin';
       get('admin-link').hidden = !isAdmin;
+      get('password-link').hidden = false;
       get('logout').hidden = false;
       if (isAdmin) users = await api('/api/auth/users');
     } catch (error) {

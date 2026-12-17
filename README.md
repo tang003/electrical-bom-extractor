@@ -178,7 +178,7 @@ python -m pytest -q tests
 
 ## 本地 PostgreSQL 与独立账号
 
-正式启动必须设置 `BOM_DATABASE_URL`。PostgreSQL 是项目、BOM 明细、审核、历史、账号和 AI 任务的业务数据权威。`output/` 保留原图、页面缓存和下载用的衍生文件；启动时不再从 `project_state.json` 覆盖数据库。账号由管理员创建，不开放注册。新账号首次登录必须修改密码。会话有效期为 30 天；退出、停用和重置密码会立即撤销旧会话。Cookie 采用 HttpOnly、SameSite=Lax；HTTPS 部署时设置 `BOM_COOKIE_SECURE=1`。
+正式启动必须设置 `BOM_DATABASE_URL`。PostgreSQL 是项目、BOM 明细、审核、历史、账号和 AI 任务的业务数据权威。`output/` 保留原图、页面缓存和下载用的衍生文件；启动时不再从 `project_state.json` 覆盖数据库。账号由管理员创建，不开放注册。新账号和重置过密码的账号登录后直接进入图纸列表，用户可在列表顶部选择“修改密码”。会话有效期为 30 天；退出、停用和重置密码会立即撤销旧会话。Cookie 采用 HttpOnly、SameSite=Lax；HTTPS 部署时设置 `BOM_COOKIE_SECURE=1`。
 
 本机开发环境使用独立的 `bom-postgres-local` 容器、持久卷 `bom_pg17_data`，仅绑定 `127.0.0.1:55432`。连接配置在未跟踪的 `.local/app.env` 中。Python 环境需安装 `requirements.txt`；当前工作站已在现有 handoff 虚拟环境安装新增依赖。启动前在仓库根目录执行：
 
@@ -187,7 +187,7 @@ set -a; source .local/app.env; set +a
 python -m uvicorn backend.app:app --host 127.0.0.1 --port 8000 --workers 1
 ```
 
-管理员初始账号为 `admin`，初始密码由本机初始化流程设置；首次登录须修改。不要把明文初始密码或 `.local/` 目录提交到 Git。管理员可在 `/admin` 创建、停用账号和重置密码。所有用户可在 `/projects` 查看自己可访问的项目、历史版本与回收站；管理员可转交项目。项目写操作带数据版本校验，过期版本返回 409；BOM 明细更新、版本快照和审计日志在同一数据库事务提交。
+管理员初始账号为 `admin`，初始密码由本机初始化流程设置，建议管理员登录后自行修改。不要把明文初始密码或 `.local/` 目录提交到 Git。管理员可在 `/admin` 创建、停用账号和重置密码。所有用户可在 `/projects` 查看自己可访问的项目、历史版本与回收站；管理员可转交项目。项目写操作带数据版本校验，过期版本返回 409；BOM 明细更新、版本快照和审计日志在同一数据库事务提交。
 
 迁移脚本可重复执行，已迁移项目会跳过。备份包含数据库转储及 `output/`、`参考文件/`，并写入 SHA256 校验文件。恢复先写入新的数据库，避免覆盖正在使用的库：
 

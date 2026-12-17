@@ -52,31 +52,34 @@ def run():
         with TestClient(backend.app) as web:
             job_id=uuid4().hex
             backend.ai_jobs.save({'id':job_id,'project_id':project_id,'requested_by':str(ids[1]),'input_data_version':1,'drawing_version':1,'status':'queued','cancel_requested':False,'message':'测试重启恢复'})
-            def login(i):
+            def login(suffix,password):
                 client=TestClient(backend.app)
-                response=client.post('/api/auth/login',json={'username':prefix+str(i),'password':passwords[i]})
+                response=client.post('/api/auth/login',json={'username':prefix+str(suffix),'password':password})
                 assert response.status_code==200,response.text
                 assert 'Max-Age=2592000' in response.headers['set-cookie']
+                assert response.json()['must_change_password'] is False
+                me=client.get('/api/auth/me')
+                assert me.status_code==200 and me.json()['must_change_password'] is False
+                assert client.get('/projects',follow_redirects=False).status_code==200
+                assert client.get('/api/drawings').status_code==200
+                assert client.get('/api/projects',follow_redirects=False).status_code==200
                 return client
-            admin,owner,other,first=(login(i) for i in range(4))
+            admin,owner,other,first=(login(i,passwords[i]) for i in range(4))
+            assert first.get('/api/auth/users').status_code==403
+            assert all(not row['must_change_password'] for row in admin.get('/api/auth/users').json())
             created=admin.post('/api/auth/users',json={'username':prefix+'_new','password':'12345678','role':'engineer'},headers={'X-BOM-CSRF':admin.cookies['bom_csrf']})
             assert created.status_code==200,(created.status_code,created.text)
             created_id=UUID(created.json()['id']);ids.append(created_id)
-            newcomer=TestClient(backend.app)
-            assert newcomer.post('/api/auth/login',json={'username':prefix+'_new','password':'12345678'}).status_code==200
-            assert newcomer.get('/api/projects').status_code==403
+            newcomer=login('_new','12345678')
             disabled=admin.post(f'/api/auth/users/{created_id}/active/false',headers={'X-BOM-CSRF':admin.cookies['bom_csrf']})
             assert disabled.status_code==200,(disabled.status_code,disabled.text)
             assert newcomer.get('/api/projects').status_code==401
-            assert first.get('/api/projects').status_code==403
             same_password=first.post('/api/auth/password',json={'old_password':passwords[3],'new_password':passwords[3]},headers={'X-BOM-CSRF':first.cookies['bom_csrf']})
             assert same_password.status_code==400
             changed_password=first.post('/api/auth/password',json={'old_password':passwords[3],'new_password':'12345678'},headers={'X-BOM-CSRF':first.cookies['bom_csrf']})
             assert changed_password.status_code==200,(changed_password.status_code,changed_password.text)
             assert first.get('/api/projects').status_code==401
-            passwords[3]='12345678'
-            first=login(3)
-            assert first.get('/api/projects').status_code==200
+            first=login(3,'12345678')
             assert [p['project_id'] for p in owner.get('/api/projects').json()]==[project_id]
             assert owner.get(f'/api/projects/{project_id}/source').status_code==200
             assert owner.get(f'/api/projects/{project_id}/pages/1/image').status_code==200
@@ -108,6 +111,8 @@ def run():
             r=admin.post(f'/api/auth/users/{ids[1]}/reset',json={'password':'changed-password-123'},headers={'X-BOM-CSRF':admin.cookies['bom_csrf']})
             assert r.status_code==200,(r.status_code,r.text)
             assert owner.get('/api/projects').status_code==401
+            assert owner.post('/api/auth/login',json={'username':prefix+'1','password':passwords[1]}).status_code==401
+            owner=login(1,'changed-password-123')
             r=admin.post(f'/api/projects/{project_id}/trash',headers={'X-BOM-CSRF':admin.cookies['bom_csrf']})
             assert r.status_code==200,(r.status_code,r.text)
             assert project_id in [x['id'] for x in admin.get('/api/projects/trash').json()]

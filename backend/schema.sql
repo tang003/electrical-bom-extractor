@@ -1,9 +1,10 @@
 CREATE TABLE IF NOT EXISTS users (
  id uuid PRIMARY KEY, username text NOT NULL UNIQUE, password_hash text NOT NULL,
  role text NOT NULL CHECK (role IN ('admin','engineer')),
- active boolean NOT NULL DEFAULT true, must_change_password boolean NOT NULL DEFAULT true,
+ active boolean NOT NULL DEFAULT true, must_change_password boolean NOT NULL DEFAULT false,
  created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now()
 );
+ALTER TABLE users ALTER COLUMN must_change_password SET DEFAULT false;
 CREATE TABLE IF NOT EXISTS user_sessions (
  id uuid PRIMARY KEY, user_id uuid NOT NULL REFERENCES users(id), token_hash text NOT NULL UNIQUE,
  csrf_hash text NOT NULL, expires_at timestamptz NOT NULL, revoked_at timestamptz,

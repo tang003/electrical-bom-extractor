@@ -63,22 +63,23 @@ class ResetPassword(BaseModel):
     password: str = Field(min_length=8)
 
 
+def _public_user(user):
+    # Older clients still check this flag before opening the project list.
+    return {'id': str(user['id']), 'username': user['username'], 'role': user['role'],
+            'must_change_password': False}
+
+
 class AuthService:
     def __init__(self, repo):
         self.repo = repo
         self.attempts = {}
 
-    def current(self, request):
+    def require(self, request):
         token = request.cookies.get('bom_session')
         if not token: raise HTTPException(401,'请登录')
         with self.repo.connection() as conn:
-            user = conn.execute("SELECT u.id,u.username,u.role,u.active,u.must_change_password,s.csrf_hash FROM user_sessions s JOIN users u ON u.id=s.user_id WHERE s.token_hash=%s AND s.revoked_at IS NULL AND s.expires_at>now()",(digest(token),)).fetchone()
+            user = conn.execute("SELECT u.id,u.username,u.role,u.active,s.csrf_hash FROM user_sessions s JOIN users u ON u.id=s.user_id WHERE s.token_hash=%s AND s.revoked_at IS NULL AND s.expires_at>now()",(digest(token),)).fetchone()
         if not user or not user['active']: raise HTTPException(401,'登录已失效')
-        return user
-
-    def require(self, request, *, allow_change=False):
-        user=self.current(request)
-        if user['must_change_password'] and not allow_change: raise HTTPException(403,'首次登录必须修改密码')
         return user
 
     def csrf(self, request, user):
@@ -115,19 +116,18 @@ def create_auth_router(repo, *, secure_cookies=False):
             conn.execute('INSERT INTO user_sessions(id,user_id,token_hash,csrf_hash,expires_at) VALUES(%s,%s,%s,%s,%s)',(uuid4(),user['id'],digest(token),digest(csrf),datetime.now(timezone.utc)+timedelta(seconds=SESSION_SECONDS)))
             conn.execute('INSERT INTO audit_events(actor_id,action,request_id,summary) VALUES(%s,%s,%s,%s)',(user['id'],'login',request_id.get(),'登录'))
         from fastapi.responses import JSONResponse
-        response=JSONResponse({'id':str(user['id']),'username':user['username'],'role':user['role'],'must_change_password':user['must_change_password'],'csrf':csrf})
+        response=JSONResponse({**_public_user(user), 'csrf': csrf})
         response.set_cookie('bom_session',token,max_age=SESSION_SECONDS,httponly=True,samesite='lax',secure=secure_cookies,path='/')
         response.set_cookie('bom_csrf',csrf,max_age=SESSION_SECONDS,httponly=False,samesite='lax',secure=secure_cookies,path='/')
         return response
 
     @router.get('/me')
     def me(request: Request):
-        u=service.current(request)
-        return {'id':str(u['id']),'username':u['username'],'role':u['role'],'must_change_password':u['must_change_password']}
+        return _public_user(service.require(request))
 
     @router.post('/password')
     def change_password(payload: PasswordChange, request: Request):
-        user=service.require(request,allow_change=True);service.csrf(request,user)
+        user=service.require(request);service.csrf(request,user)
         if payload.new_password==payload.old_password: raise HTTPException(400,'新密码不能与当前密码相同')
         with repo.connection(user['id']) as conn:
             row=conn.execute('SELECT password_hash FROM users WHERE id=%s',(user['id'],)).fetchone()
@@ -140,7 +140,7 @@ def create_auth_router(repo, *, secure_cookies=False):
 
     @router.post('/logout')
     def logout(request: Request):
-        user=service.require(request,allow_change=True);service.csrf(request,user)
+        user=service.require(request);service.csrf(request,user)
         with repo.connection(user['id']) as conn:
             conn.execute('UPDATE user_sessions SET revoked_at=now() WHERE token_hash=%s',(digest(request.cookies['bom_session']),))
         from fastapi.responses import JSONResponse
@@ -150,8 +150,8 @@ def create_auth_router(repo, *, secure_cookies=False):
     def users(request: Request):
         service.admin(request)
         with repo.connection() as conn:
-            rows=conn.execute('SELECT id,username,role,active,must_change_password,created_at FROM users ORDER BY created_at').fetchall()
-        return [{**r,'id':str(r['id'])} for r in rows]
+            rows=conn.execute('SELECT id,username,role,active,created_at FROM users ORDER BY created_at').fetchall()
+        return [{**_public_user(r), 'active': r['active'], 'created_at': r['created_at']} for r in rows]
 
     @router.post('/users')
     def create_user(payload: NewUser,request: Request):
@@ -160,7 +160,7 @@ def create_auth_router(repo, *, secure_cookies=False):
         try:
             with repo.connection(admin['id']) as conn:
                 user_id=uuid4()
-                conn.execute('INSERT INTO users(id,username,password_hash,role) VALUES(%s,%s,%s,%s)',(user_id,payload.username,ph.hash(payload.password),payload.role))
+                conn.execute('INSERT INTO users(id,username,password_hash,role,must_change_password) VALUES(%s,%s,%s,%s,false)',(user_id,payload.username,ph.hash(payload.password),payload.role))
                 conn.execute('INSERT INTO audit_events(actor_id,action,request_id,summary) VALUES(%s,%s,%s,%s)',(admin['id'],'user_create',request_id.get(),f'创建账号 {payload.username}'))
         except psycopg.errors.UniqueViolation as exc:
             raise HTTPException(409,'账号已存在') from exc
@@ -170,7 +170,7 @@ def create_auth_router(repo, *, secure_cookies=False):
     def reset_user(user_id: str,payload: ResetPassword,request: Request):
         admin=service.admin(request);service.csrf(request,admin)
         with repo.connection(admin['id']) as conn:
-            row=conn.execute('UPDATE users SET password_hash=%s,must_change_password=true,updated_at=now() WHERE id=%s RETURNING username',(ph.hash(payload.password),user_id)).fetchone()
+            row=conn.execute('UPDATE users SET password_hash=%s,must_change_password=false,updated_at=now() WHERE id=%s RETURNING username',(ph.hash(payload.password),user_id)).fetchone()
             if not row: raise HTTPException(404,'账号不存在')
             conn.execute('UPDATE user_sessions SET revoked_at=now() WHERE user_id=%s',(user_id,))
             conn.execute('INSERT INTO audit_events(actor_id,action,request_id,summary) VALUES(%s,%s,%s,%s)',(admin['id'],'user_reset',request_id.get(),f'重置账号 {row["username"]} 密码'))

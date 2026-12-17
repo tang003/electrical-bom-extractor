@@ -412,11 +412,9 @@ def _serialize_project_response(proj_id: str) -> Dict[str, Any]:
 def _page_login_redirect(request: Request):
     if repository:
         try:
-            user=auth_service.current(request)
+            auth_service.require(request)
         except HTTPException:
             return RedirectResponse('/login',status_code=303)
-        if user['must_change_password']:
-            return RedirectResponse('/login?change=1',status_code=303)
 
 
 @app.get("/", response_class=HTMLResponse)
