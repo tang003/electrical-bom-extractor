@@ -30,6 +30,9 @@ input:focus,select:focus,textarea:focus { outline:none; border-color:#809fea !im
 .button-icon { width:16px; height:16px; flex-shrink:0; }
 .ai-glyph { font-size:17px; line-height:1; }
 .upload-action { cursor:pointer; }
+.print-action { text-decoration:none; white-space:nowrap; }
+@media(max-width:800px) { .header-controls .action-label { display:none; } }
+@media(max-width:390px) { .top-header .brand-logo { display:none; } }
 .is-disabled { pointer-events:none; opacity:.5; }
 .toolbar-menu { position:relative; }
 .toolbar-menu summary { display:flex; align-items:center; gap:8px; list-style:none; font-size:12px; color:#657289; cursor:pointer; min-height:34px; padding:7px 6px 7px 10px; border-radius:7px; white-space:nowrap; }
@@ -38,8 +41,9 @@ summary::-webkit-details-marker { display:none; }
 .tools-popover { position:absolute; z-index:80; top:calc(100% + 12px); right:0; width:235px; padding:7px; border:1px solid #e1e7f0; border-radius:11px; background:#fff; box-shadow:0 14px 40px #14233d24; }
 .menu-caption { display:block; padding:7px 9px 8px; color:#94a0b1; font-size:10px; }
 .tools-popover button { display:block; width:100%; text-align:left; border:0; padding:10px; border-radius:6px; color:#34435a; background:none; cursor:pointer; font-size:12px; }
-.tools-popover button:hover { background:#f3f6fc; }
-.tools-popover button span { display:block; color:#92a0b3; font-size:10px; margin-top:3px; }
+.tools-popover a { display:block; padding:10px; border-radius:6px; color:#1d4ed8; font-size:12px; text-decoration:none; }
+.tools-popover :is(button,a):hover { background:#f3f6fc; }
+.tools-popover :is(button,a) span { display:block; color:#62738b; font-size:10px; margin-top:3px; }
 .tools-popover .menu-danger { margin-top:6px; border-top:1px solid #edf0f5; color:#bd4545; border-radius:0 0 6px 6px; }
 .workspace-overview { padding:0 16px; background:#fff; border-bottom:1px solid var(--border-color); flex-shrink:0; }
 .workspace-heading { display:flex; align-items:center; justify-content:space-between; gap:12px; min-height:32px; }

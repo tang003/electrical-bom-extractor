@@ -30,6 +30,12 @@
         <button v-if="projectData" class="btn btn-export" @click="downloadExcel" aria-label="导出 BOM" title="导出简洁物料清单，未解决的问题按需附页">
           <svg class="button-icon" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M10 3v10m-4-4 4 4 4-4M3 13v4h14v-4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="action-label">导出 BOM</span>
         </button>
+        <a class="btn btn-light print-action" data-cad-print aria-haspopup="dialog" aria-label="图纸批印"
+           :href="['dwg', 'dxf'].includes(projectData?.source_format) ? '/cad-print#project=' + encodeURIComponent(projectData.project_id) : '/cad-print'"
+           :title="['dwg', 'dxf'].includes(projectData?.source_format) ? '批印当前项目的完整 CAD 原图' : '从项目或本机选择 DWG / DXF 批印'">
+          <svg class="button-icon" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M6 9V3h8v6M6 16H3V8h14v8h-3M6 13h8v5H6zM14 10.5h.2" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>
+          <span class="action-label">图纸批印</span>
+        </a>
         <details class="toolbar-menu">
           <summary aria-label="更多工具">更多 <span aria-hidden="true">⌄</span></summary>
           <div class="tools-popover">
@@ -955,6 +961,7 @@
 
   <script src="/assets/vue.global.prod.js"></script>
   <script src="/assets/auth.js"></script>
+  <script src="/assets/cad-print-panel.js"></script>
   <script src="/assets/app.js?v=20261126-evidence-preview"></script>
   <nav style="position:fixed;right:12px;bottom:12px;z-index:55;background:white;border:1px solid #dce4ee;border-radius:8px;padding:8px 12px;font:13px system-ui"><a href="/projects">图纸列表</a><span id="bom-admin-link"> · <a href="/admin">账号管理</a></span> · <a href="#" id="bom-logout">退出登录</a></nav>
   <script>fetch('/api/auth/me').then(r=>r.json()).then(u=>{if(u.role!=='admin')document.querySelector('#bom-admin-link').hidden=true});document.querySelector('#bom-logout').onclick=async e=>{e.preventDefault();await fetch('/api/auth/logout',{method:'POST'});location.href='/login'};</script>

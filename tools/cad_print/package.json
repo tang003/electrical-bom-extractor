@@ -1,0 +1,19 @@
+{
+  "name": "cad-sheet-print",
+  "version": "1.0.1",
+  "private": true,
+  "type": "module",
+  "license": "GPL-3.0-only",
+  "scripts": {
+    "build": "node build.mjs",
+    "build:bom": "node build.mjs --bom",
+    "test": "node test.mjs"
+  },
+  "dependencies": {
+    "@mlightcad/libredwg-web": "0.9.17"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2",
+    "fflate": "0.8.2"
+  }
+}

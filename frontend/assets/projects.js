@@ -87,8 +87,15 @@
     const link = document.createElement('a');
     link.href = '/?project=' + encodeURIComponent(project.project_id);
     link.textContent = '打开';
+    const print = document.createElement('a');
+    print.textContent = '批印';
+    print.setAttribute('data-cad-print', '');
+    print.setAttribute('aria-haspopup', 'dialog');
+    print.title = '打开完整 CAD 原图，在本机重新识别所有图框';
+    print.href = '/cad-print#project=' + encodeURIComponent(project.project_id);
     actions.append(
       link,
+      print,
       button('历史', () => showHistory(project)),
       button('移入回收站', () => {
         if (confirm('将该项目移入回收站？')) mutate(projectUrl(project.project_id) + '/trash');
@@ -106,7 +113,7 @@
       }));
     }
     row.append(name, status, owner, actionCell);
-    return {row, status, owner, link, select};
+    return {row, status, owner, link, print, select};
   }
 
   function updateProjectRow(project, controls) {
@@ -127,6 +134,7 @@
       showStatus(controls.status, '已解析', description, 'ready');
     }
     controls.link.hidden = project.initial_ai_pending === true;
+    controls.print.hidden = controls.link.hidden || !['dwg', 'dxf'].includes(project.source_format);
     const record = ownership.get(project.project_id);
     controls.owner.textContent = record?.username || '本人';
     if (controls.select && controls.select.dataset.owner !== (record?.owner_id || '')) {

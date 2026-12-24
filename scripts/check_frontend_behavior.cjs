@@ -470,14 +470,17 @@ const response = data=>({ok:true,json:async()=>data});
   assert.equal(app.showUploadDialog.value,true);
   assert.equal(calls,0,'Choosing a file must wait for the explicit workflow selection');
   app.uploadWorkflow.value='TABLE_EXTRACT';let submitted;
+  context.window.location={href:''};
   request=async(url,options)=>{
-    if(url==='/api/projects/upload'){submitted=options.body;return response(quick);}
-    if(url==='/api/projects')return response([{project_id:'quick'}]);
-    if(url==='/api/project-load-errors')return response({});
-    if(url==='/api/projects/quick')return response(quick);
+    if(url==='/api/drawing-imports' && options.method==='POST'){
+      submitted=options.body;
+      return response({project_id:'quick',status:'queued'});
+    }
     throw new Error('unexpected '+url);
   };
   await app.submitUpload();
+  assert.equal(context.window.location.href,'/projects');
+  assert.equal(submitted.fields.get('file').name,file.name);
   assert.equal(submitted.fields.get('workflow_mode'),'TABLE_EXTRACT');
   assert.equal(app.pendingUpload.value,null);
   assert.equal(app.showUploadDialog.value,false);

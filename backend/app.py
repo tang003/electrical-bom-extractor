@@ -461,6 +461,28 @@ def projects_page(request: Request):
     return HTMLResponse((FRONTEND_DIR/'projects.html').read_text(encoding='utf-8'))
 
 
+@app.get("/cad-print", include_in_schema=False)
+async def cad_print_page(request: Request):
+    if redirect := _page_login_redirect(request):
+        return redirect
+    return await _cad_print_bundle(request)
+
+
+@app.get("/cad-print/local", include_in_schema=False)
+async def local_cad_print_page(request: Request):
+    response = await _cad_print_bundle(request)
+    response.headers["Content-Security-Policy"] = "connect-src 'none'; frame-ancestors 'self'"
+    return response
+
+
+async def _cad_print_bundle(request: Request):
+    # This fixed bundle has no user data. Project APIs still require a session.
+    response = await StaticFiles(directory=FRONTEND_DIR).get_response("cad-print.html", request.scope)
+    response.headers["Cache-Control"] = "private, no-cache"
+    response.headers["Referrer-Policy"] = "no-referrer"
+    return response
+
+
 @app.get("/api/projects")
 @serialized_mutation
 def list_projects() -> List[Dict[str, Any]]:
